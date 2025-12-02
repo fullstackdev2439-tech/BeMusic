@@ -45,6 +45,7 @@
     "moneyphp/money": "^4.3",
     "muxinc/mux-php": "^3.11",
     "opcodesio/log-viewer": "^3.10",
+    "openai-php/client": "*",
     "pda/pheanstalk": "^4.0",
     "predis/predis": "^2.0",
     "react/promise": "^2.3",

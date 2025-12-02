@@ -6,9 +6,9 @@
 <!DOCTYPE html>
 <html
     lang="{{ $bootstrapData->get('language') }}"
-    style="{{ $bootstrapData->initialTheme?->getCssVariables() ?? '' }}"
-    data-theme-id="{{ $bootstrapData->initialTheme['id'] ?? '' }}"
-    @class(['dark' => $bootstrapData->initialTheme['is_dark'] ?? false])
+    style="{{ $bootstrapData->initialTheme->getCssVariables() }}"
+    data-theme-id="{{ $bootstrapData->initialTheme['id'] }}"
+    @class(['dark' => $bootstrapData->initialTheme['is_dark']])
 >
     <head>
         <base href="{{ $htmlBaseUri }}" />
@@ -40,11 +40,11 @@
         <link rel="manifest" href="{{url('manifest.json')}}" data-keep="true" />
         <meta
             name="theme-color"
-            content="rgb({{ $bootstrapData->initialTheme?->getHtmlThemeColor() ?? '255, 255, 255' }})"
+            content="rgb({{ $bootstrapData->initialTheme->getHtmlThemeColor() }})"
             data-keep="true"
         />
 
-        @if ($bootstrapData->initialTheme && ($fontFamily = $bootstrapData->initialTheme->getFontFamily()))
+        @if ($fontFamily = $bootstrapData->initialTheme->getFontFamily())
             @if($bootstrapData->initialTheme->isGoogleFont())
                 <link rel="preconnect" href="https://fonts.googleapis.com">
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

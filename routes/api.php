@@ -18,6 +18,7 @@ use App\Http\Controllers\ArtistAlbumsController;
 use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\BackstageRequestController;
 use App\Http\Controllers\DownloadLocalTrackController;
+use App\Http\Controllers\GeneratePlaylistImageController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\ImportMediaController;
 use App\Http\Controllers\InsightsReportController;
@@ -82,6 +83,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verifi
     Route::post('playlists/{id}/tracks/add', [PlaylistTracksController::class, 'add']);
     Route::post('playlists/{id}/tracks/remove', [PlaylistTracksController::class, 'remove']);
     Route::post('playlists/{playlist}/tracks/order', [PlaylistTracksOrderController::class, 'change']);
+    Route::post('playlists/generate-image', [GeneratePlaylistImageController::class, 'generate']);
 
     // ARTISTS
     Route::get('artists', [ArtistController::class, 'index']);

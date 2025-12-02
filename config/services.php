@@ -33,4 +33,8 @@ return [
     'sparkpost' => [
         'secret' => env('SPARKPOST_SECRET'),
     ],
+
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+    ],
 ];
