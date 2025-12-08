@@ -63,10 +63,25 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
   });
 
   // Extract Spotify results from combined response
-  const spotifyArtists = data?.spotify?.artists || [];
-  const spotifyTracks = data?.spotify?.tracks || [];
-  const spotifyAlbums = data?.spotify?.albums || [];
-  const spotifyPlaylists = data?.spotify?.playlists || [];
+  // Defensive resolution: spotify_* may not exist on type, so cast or fallback to empty array
+  const spotifyArtists =
+    (data?.results && 'spotify_artists' in data.results
+      ? (data.results as any).spotify_artists?.data
+      : []) || [];
+  const spotifyTracks =
+    (data?.results && 'spotify_tracks' in data.results
+      ? (data.results as any).spotify_tracks?.data
+      : []) || [];
+  const spotifyAlbums =
+    (data?.results && 'spotify_albums' in data.results
+      ? (data.results as any).spotify_albums?.data
+      : []) || [];
+  const spotifyPlaylists =
+    (data?.results && 'spotify_playlists' in data.results
+      ? (data.results as any).spotify_playlists?.data
+      : []) || [];
+
+
 
   return (
     <form
@@ -260,7 +275,7 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
               key="spotify-artists"
               label={<Trans message="Spotify Artists" />}
             >
-              {spotifyArtists.map(artist => {
+              {spotifyArtists.map((artist: any) => {
                 const key = `spotify-artist-${artist.id}`;
                 return (
                   <Item
@@ -295,10 +310,10 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
               key="spotify-tracks"
               label={<Trans message="Spotify Tracks" />}
             >
-              {spotifyTracks.map(track => {
+              {spotifyTracks.map((track: any) => {
                 const key = `spotify-track-${track.id}`;
                 const artistNames = track.artists
-                  .map(a => a.name)
+                  .map((a: any) => a.name)
                   .join(', ');
                 return (
                   <Item
@@ -333,10 +348,10 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
               key="spotify-albums"
               label={<Trans message="Spotify Albums" />}
             >
-              {spotifyAlbums.map(album => {
+              {spotifyAlbums.map((album: any) => {
                 const key = `spotify-album-${album.id}`;
                 const artistNames = album.artists
-                  .map(a => a.name)
+                  .map((a: any) => a.name)
                   .join(', ');
                 return (
                   <Item
@@ -371,7 +386,7 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
               key="spotify-playlists"
               label={<Trans message="Spotify Playlists" />}
             >
-              {spotifyPlaylists.map(playlist => {
+              {spotifyPlaylists.map((playlist: any) => {
                 const key = `spotify-playlist-${playlist.id}`;
                 return (
                   <Item
