@@ -108,6 +108,12 @@ export function YoutubeProvider() {
       const isYoutubeOrigin = 
         e.origin === 'https://www.youtube.com' || 
         e.origin === 'https://www.youtube-nocookie.com';
+      
+      // Debug: Log all YouTube origin messages
+      if (isYoutubeOrigin) {
+        console.log('[YouTube] Received message from origin:', e.origin);
+      }
+      
       if (
         isYoutubeOrigin &&
         e.source === iframeRef.current?.contentWindow
@@ -136,12 +142,16 @@ export function YoutubeProvider() {
       allow="autoplay; encrypted-media; picture-in-picture;"
       referrerPolicy="strict-origin-when-cross-origin"
       onLoad={() => {
+        console.log('[YouTube] Iframe loaded, sending listening event...');
         // window does not receive "message" events on safari without waiting a small amount of time for some reason
         setTimeout(() => {
+          // Send listening event to YouTube iframe to start receiving player state updates
+          // Use '*' as target origin since we're posting TO the iframe (YouTube's domain)
           iframeRef.current?.contentWindow?.postMessage(
             JSON.stringify({event: 'listening'}),
-            origin,
+            '*',
           );
+          console.log('[YouTube] Listening event sent, registering API...');
           registerApi();
         }, 100);
       }}

@@ -16,12 +16,30 @@ export function handleYoutubeEmbedMessage(
   iframeRef: RefObject<HTMLIFrameElement>,
   store: PlayerStoreApi,
 ) {
-  const data = (
-    typeof e.data === 'string' ? JSON.parse(e.data) : e.data
-  ) as YouTubeMessage;
+  let data: YouTubeMessage;
+  try {
+    data = (
+      typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+    ) as YouTubeMessage;
+  } catch (error) {
+    // Not a valid JSON message, ignore
+    return;
+  }
+  
   const info = data.info;
   const internalState = internalStateRef.current;
   const emit = store.getState().emit;
+  
+  // Debug: Log received YouTube messages
+  if (info) {
+    console.log('[YouTube] Message received:', {
+      playerState: info.playerState,
+      currentTime: info.currentTime,
+      duration: info.duration,
+      videoId: info.videoData?.video_id,
+    });
+  }
+  
   if (!info) return;
 
   if (info.videoData?.video_id) {
@@ -37,6 +55,7 @@ export function handleYoutubeEmbedMessage(
   }
 
   if (isNumber(info.duration) && info.duration !== internalState.duration) {
+    console.log('[YouTube] Duration changed:', info.duration);
     internalState.duration = info.duration;
     emit('durationChange', {duration: internalState.duration});
   }
