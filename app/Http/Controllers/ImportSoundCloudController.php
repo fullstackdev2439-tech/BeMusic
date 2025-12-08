@@ -71,6 +71,7 @@ class ImportSoundCloudController extends BaseController
                 'id' => $scTrack['id'],
                 'title' => $scTrack['title'] ?? 'N/A',
                 'downloadable' => $scTrack['downloadable'] ?? false,
+                'permalink_url' => $scTrack['permalink_url'] ?? 'N/A',
             ]);
 
             // Build stream URL from media transcodings if available
@@ -145,8 +146,12 @@ class ImportSoundCloudController extends BaseController
                 }
             }
 
-            // Determine playback source: downloaded file > stream URL
-            $playbackSource = $audioUrl ?: $streamUrl;
+            // Determine playback source priority:
+            // 1. Downloaded file (if available)
+            // 2. SoundCloud permalink URL (for embedded player)
+            // 3. Stream URL (fallback, but may not work)
+            $soundcloudPermalink = $scTrack['permalink_url'] ?? null;
+            $playbackSource = $audioUrl ?: $soundcloudPermalink ?: $streamUrl;
 
             // Prepare track data for saving
             $trackSaveData = [
@@ -169,6 +174,8 @@ class ImportSoundCloudController extends BaseController
             Log::info('SoundCloud track saved successfully', [
                 'track_id' => $track->id,
                 'name' => $track->name,
+                'src' => $playbackSource,
+                'source_type' => $audioUrl ? 'downloaded' : ($soundcloudPermalink ? 'soundcloud_embed' : 'stream_url'),
             ]);
 
             // Import lyrics if requested (after track is saved)
