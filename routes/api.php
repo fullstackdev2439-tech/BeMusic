@@ -51,11 +51,17 @@ use App\Http\Controllers\UserProfile\UserPlaylistsController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\WaveController;
 use App\Http\Controllers\YoutubeLogController;
+use App\Http\Controllers\CronUpdateTracksAudioFeaturesController;
 use Common\Auth\Controllers\UserFollowedUsersController;
 use Common\Auth\Controllers\UserFollowersController;
 use Common\Channels\ChannelContentOrderController;
 use Common\Channels\ChannelController;
 use Common\Channels\ChannelItemController;
+
+// Cron routes (no authentication middleware - uses token-based auth)
+Route::group(['prefix' => 'v1/cron'], function() {
+    Route::get('update-audio-features', CronUpdateTracksAudioFeaturesController::class);
+});
 
 Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verified']], function() {
     // SEARCH

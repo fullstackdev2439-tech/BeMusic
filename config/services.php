@@ -37,4 +37,6 @@ return [
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
     ],
+
+    'cron_token' => env('CRON_TOKEN'),
 ];
