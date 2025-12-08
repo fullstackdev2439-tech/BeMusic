@@ -29,4 +29,17 @@ export interface Track {
   // available in library tracks page only
   added_at?: string;
   model_type: 'track';
+  // Spotify integration
+  spotify_id?: string;
+  spotify_popularity?: number;
+  // Spotify audio features
+  danceability?: number;
+  energy?: number;
+  speechiness?: number;
+  acousticness?: number;
+  instrumentalness?: number;
+  liveness?: number;
+  valence?: number;
+  tempo?: number;
+  loudness?: number;
 }

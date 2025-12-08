@@ -13,10 +13,33 @@ import {Item} from '@ui/forms/listbox/item';
 import {useFormContext} from 'react-hook-form';
 import {useGeneratePlaylistImage} from '@app/web-player/playlists/requests/use-generate-playlist-image';
 import {toast} from '@ui/toast/toast';
+import {MusicNoteIcon} from '@ui/icons/material/MusicNote';
 
-export function AIPlaylistFields() {
+interface PlaylistTrack {
+  track_id: number;
+  track_name: string;
+  track_image: string;
+  duration: number;
+  tempo: number;
+  artists: Array<{
+    id: number;
+    name: string;
+    image: string;
+  }>;
+}
+
+interface AIPlaylistFieldsProps {
+  generatedTracks?: PlaylistTrack[];
+  totalDuration?: number;
+}
+
+export function AIPlaylistFields({
+  generatedTracks,
+  totalDuration,
+}: AIPlaylistFieldsProps) {
   const {trans} = useTrans();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [showCustomDuration, setShowCustomDuration] = useState(false);
   const form = useFormContext();
   const generateImage = useGeneratePlaylistImage();
 
@@ -56,19 +79,19 @@ export function AIPlaylistFields() {
                 startIcon={<StarIcon />}
                 disabled={generateImage.isPending}
                 onClick={() => {
-                  const description = form.getValues('aiDescription');
+                  const userPrompt = form.getValues('user_prompt');
                   
-                  if (!description || description.trim() === '') {
+                  if (!userPrompt || userPrompt.trim() === '') {
                     toast.danger(
                       trans(
-                        message('Please enter a playlist description first')
+                        message('Please enter a user prompt first')
                       )
                     );
                     return;
                   }
 
                   generateImage.mutate(
-                    {description: description.trim()},
+                    {description: userPrompt.trim()},
                     {
                       onSuccess: response => {
                         setImagePreview(response.image.url);
@@ -134,8 +157,8 @@ export function AIPlaylistFields() {
 
       {/* AI-specific fields */}
       <FormTextField
-        name="aiDescription"
-        label={<Trans message="Playlist Description" />}
+        name="user_prompt"
+        label={<Trans message="User prompt" />}
         inputElementType="textarea"
         rows={4}
         placeholder={trans(
@@ -144,6 +167,7 @@ export function AIPlaylistFields() {
           )
         )}
         className="mb-24"
+        required
       />
 
       <FormSelect
@@ -151,42 +175,142 @@ export function AIPlaylistFields() {
         label={<Trans message="Playlist Duration" />}
         selectionMode="single"
         className="mb-24"
+        onSelectionChange={(value: any) => {
+          setShowCustomDuration(value === 'custom');
+        }}
       >
-        <Item value="0-5">
-          <Trans message="0 - 5 minutes" />
+        <Item value="0-30">
+          <Trans message="0 - 30 minutes" />
         </Item>
-        <Item value="6-10">
-          <Trans message="6 - 10 minutes" />
+        <Item value="31-60">
+          <Trans message="31 - 60 minutes" />
         </Item>
-        <Item value="11-15">
-          <Trans message="11 - 15 minutes" />
+        <Item value="61-90">
+          <Trans message="61 - 90 minutes" />
         </Item>
-        <Item value="16-20">
-          <Trans message="16 - 20 minutes" />
+        <Item value="91-120">
+          <Trans message="91 - 120 minutes" />
         </Item>
-        <Item value="21-30">
-          <Trans message="21 - 30 minutes" />
+        <Item value="121-150">
+          <Trans message="121 - 150 minutes" />
         </Item>
-        <Item value="31-45">
-          <Trans message="31 - 45 minutes" />
+        <Item value="151-180">
+          <Trans message="151 - 180 minutes" />
         </Item>
-        <Item value="46-60">
-          <Trans message="46 - 60 minutes" />
+        <Item value="181-210">
+          <Trans message="181 - 210 minutes" />
         </Item>
-        <Item value="60+">
-          <Trans message="60+ minutes" />
+        <Item value="211-240">
+          <Trans message="211 - 240 minutes" />
+        </Item>
+        <Item value="custom">
+          <Trans message="Custom minutes" />
         </Item>
       </FormSelect>
 
+      {showCustomDuration && (
+        <FormTextField
+          name="customDuration"
+          label={<Trans message="Custom Duration (minutes)" />}
+          type="number"
+          min={1}
+          max={999}
+          placeholder={trans(message('Enter custom duration in minutes'))}
+          className="mb-24"
+        />
+      )}
+
       <FormTextField
-        name="description"
-        label={<Trans message="Additional Notes (Optional)" />}
+        name="playlist_description"
+        label={<Trans message="Playlist Description" />}
         inputElementType="textarea"
         rows={2}
         placeholder={trans(
-          message('Any additional preferences or notes for the playlist')
+          message('Generated description will appear here after making the list')
         )}
+        className="mb-24"
       />
+
+      {/* Generated Tracks List */}
+      {generatedTracks && generatedTracks.length > 0 && (
+        <div className="mt-24">
+          <div className="flex items-center justify-between mb-16">
+            <h3 className="text-lg font-semibold">
+              <Trans message="Generated Playlist" />
+            </h3>
+            <div className="text-sm text-muted">
+              {generatedTracks.length} <Trans message="tracks" /> •{' '}
+              {totalDuration
+                ? `${Math.round(totalDuration / 60000)} ${trans(message('minutes'))}`
+                : ''}
+            </div>
+          </div>
+          <div className="border border-divider rounded-lg overflow-hidden">
+            <div className="max-h-400 overflow-y-auto">
+              {generatedTracks.map((track, index) => (
+                <div
+                  key={track.track_id}
+                  className="flex items-center gap-12 p-12 hover:bg-hover border-b border-divider last:border-b-0"
+                >
+                  <div className="text-sm text-muted w-24 text-right">
+                    {index + 1}
+                  </div>
+                  <div className="w-48 h-48 flex-shrink-0 rounded overflow-hidden bg-alt">
+                    {track.track_image ? (
+                      <img
+                        src={track.track_image}
+                        alt={track.track_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <MusicNoteIcon className="text-muted" size="sm" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium truncate">
+                      {track.track_name}
+                    </div>
+                    <div className="text-sm text-muted truncate">
+                      {track.artists.map((artist, i) => (
+                        <span key={artist.id}>
+                          {i > 0 && ', '}
+                          {artist.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-12">
+                    {track.artists.length > 0 && (
+                      <img
+                        src={
+                          track.artists[0].image ||
+                          'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"%3E%3Cpath fill="%23999" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/%3E%3C/svg%3E'
+                        }
+                        alt={track.artists[0].name}
+                        className="w-32 h-32 rounded-full object-cover bg-alt"
+                      />
+                    )}
+                    {track.tempo && (
+                      <div className="text-xs text-muted">
+                        {Math.round(track.tempo)} BPM
+                      </div>
+                    )}
+                    <div className="text-sm text-muted">
+                      {track.duration
+                        ? `${Math.floor(track.duration / 60000)}:${String(
+                            Math.floor((track.duration % 60000) / 1000)
+                          ).padStart(2, '0')}`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </Fragment>
   );
 }

@@ -1,7 +1,7 @@
 import {
-  SearchResponse,
-  useSearchResults,
-} from '@app/web-player/search/requests/use-search-results';
+  CombinedSearchResponse,
+  useCombinedSearch,
+} from '@app/web-player/search/requests/use-combined-search';
 import {Link, useParams} from 'react-router';
 import {PageStatus} from '@common/http/page-status';
 import React, {
@@ -42,19 +42,43 @@ import {InfiniteScrollSentinel} from '@common/ui/infinite-scroll/infinite-scroll
 import {useInfiniteSearchResults} from '@app/web-player/search/requests/use-infinite-search-results';
 import {getScrollParent} from '@react-aria/utils';
 import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
+import {
+  useSpotifySearch,
+  SpotifyArtist,
+  SpotifyTrack,
+  SpotifyAlbum,
+  SpotifyPlaylist,
+} from '@app/web-player/search/requests/use-spotify-search';
+import {
+  useInfiniteSpotifySearch,
+  useInfiniteSpotifyItems,
+} from '@app/web-player/search/requests/use-infinite-spotify-search';
+import {
+  useSoundCloudSearch,
+  SoundCloudTrack,
+  SoundCloudPlaylist,
+  SoundCloudUser,
+  SoundCloudAlbum,
+} from '@app/web-player/search/requests/use-soundcloud-search';
+import {
+  useInfiniteSoundCloudSearch,
+  useInfiniteSoundCloudItems,
+} from '@app/web-player/search/requests/use-infinite-soundcloud-search';
+import {ProgressCircle} from '@ui/progress/progress-circle';
+import {MusicNoteIcon} from '@ui/icons/material/MusicNote';
 
 export function SearchResultsPage() {
   const {searchQuery} = useParams();
-  const query = useSearchResults({
+  const query = useCombinedSearch({
     loader: 'searchPage',
     query: searchQuery,
-  });
+  }) as UseQueryResult<CombinedSearchResponse>;
 
   return (
-    <Fragment>
+    <div className="container min-w-full min-h-full">
       <MobileSearchBar />
       <PageContent query={query} />
-    </Fragment>
+    </div>
   );
 }
 
@@ -83,7 +107,7 @@ function MobileSearchBar() {
 }
 
 interface PageContentProps {
-  query: UseQueryResult<SearchResponse>;
+  query: UseQueryResult<CombinedSearchResponse>;
 }
 function PageContent({query}: PageContentProps) {
   const {branding} = useSettings();
@@ -122,16 +146,33 @@ function PageContent({query}: PageContentProps) {
 }
 
 interface SearchResultsProps {
-  results: SearchResponse['results'];
+  results: CombinedSearchResponse['results'];
 }
 function SearchResults({results}: SearchResultsProps) {
   const {tabName = 'all', searchQuery} = useParams();
   const tabNames = useMemo(() => {
-    const names = ['tracks', 'artists', 'albums', 'playlists', 'users'].filter(
+    const names = ['tracks', 'artists', 'albums', 'playlists'].filter(
       tabName =>
-        results[tabName as keyof SearchResponse['results']]?.data.length,
+        results[tabName as keyof CombinedSearchResponse['results']]?.data.length,
     );
-    return ['all', ...names];
+    // Add spotify and soundcloud tabs
+    const allNames = [
+      'all',
+      ...names,
+      'spotify-artists',
+      'spotify-tracks',
+      'spotify-albums',
+      'spotify-playlists',
+      'soundcloud-tracks',
+      'soundcloud-playlists',
+      'soundcloud-users',
+      'soundcloud-albums',
+    ];
+    // Add users tab if there are results
+    if (results.users?.data.length) {
+      allNames.push('users');
+    }
+    return allNames;
   }, [results]);
 
   const tabIndex = tabNames.indexOf(tabName as any);
@@ -198,6 +239,30 @@ function SearchResults({results}: SearchResultsProps) {
             <Trans message="Playlists" />
           </Tab>
         ) : null}
+        <Tab elementType={Link} to={tabLink('spotify-artists')}>
+          <Trans message="Spotify Artists" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('spotify-tracks')}>
+          <Trans message="Spotify Tracks" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('spotify-albums')}>
+          <Trans message="Spotify Albums" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('spotify-playlists')}>
+          <Trans message="Spotify Playlists" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('soundcloud-tracks')}>
+          <Trans message="SoundCloud Tracks" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('soundcloud-playlists')}>
+          <Trans message="SoundCloud Playlists" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('soundcloud-users')}>
+          <Trans message="SoundCloud Users" />
+        </Tab>
+        <Tab elementType={Link} to={tabLink('soundcloud-albums')}>
+          <Trans message="SoundCloud Albums" />
+        </Tab>
         {results.users?.data.length ? (
           <Tab elementType={Link} to={tabLink('users')}>
             <Trans message="Profiles" />
@@ -228,6 +293,30 @@ function SearchResults({results}: SearchResultsProps) {
             <PaginatedPlaylistResults data={results.playlists!} />
           </TabPanel>
         ) : null}
+        <TabPanel>
+          <SpotifyArtistsPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SpotifyTracksPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SpotifyAlbumsPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SpotifyPlaylistsPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SoundCloudTracksPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SoundCloudPlaylistsPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SoundCloudUsersPanel searchQuery={searchQuery} />
+        </TabPanel>
+        <TabPanel>
+          <SoundCloudAlbumsPanel searchQuery={searchQuery} />
+        </TabPanel>
         {results.users?.data.length ? (
           <TabPanel>
             <PaginatedProfileResults data={results.users!} />
@@ -241,6 +330,8 @@ function SearchResults({results}: SearchResultsProps) {
 function TopResultsPanel({
   results: {artists, albums, tracks, playlists, users},
 }: SearchResultsProps) {
+  const {searchQuery} = useParams();
+
   return (
     <Fragment>
       {tracks?.data.length ? (
@@ -258,6 +349,12 @@ function TopResultsPanel({
       {users?.data.length ? (
         <ProfileResults data={users.data.slice(0, 5)} showMore />
       ) : null}
+
+      {/* Spotify Results */}
+      <SpotifyTopResults searchQuery={searchQuery || ''} />
+
+      {/* SoundCloud Results */}
+      <SoundCloudTopResults searchQuery={searchQuery || ''} />
     </Fragment>
   );
 }
@@ -439,5 +536,1039 @@ function PanelTitle({children, to}: PanelTitleProps) {
         children
       )}
     </h2>
+  );
+}
+
+// Spotify Top Results Component
+interface SpotifyTopResultsProps {
+  searchQuery: string;
+}
+function SpotifyTopResults({searchQuery}: SpotifyTopResultsProps) {
+  const artistsQuery = useSpotifySearch({query: searchQuery, type: 'artist', limit: 5});
+  const tracksQuery = useSpotifySearch({query: searchQuery, type: 'track', limit: 5});
+  const albumsQuery = useSpotifySearch({query: searchQuery, type: 'album', limit: 5});
+  const playlistsQuery = useSpotifySearch({query: searchQuery, type: 'playlist', limit: 5});
+
+  const isLoading =
+    artistsQuery.isLoading ||
+    tracksQuery.isLoading ||
+    albumsQuery.isLoading ||
+    playlistsQuery.isLoading;
+
+  if (isLoading) {
+    return null; // Don't show loading for top results
+  }
+
+  const hasAnyResults =
+    (artistsQuery.data?.artists?.length ?? 0) > 0 ||
+    (tracksQuery.data?.tracks?.length ?? 0) > 0 ||
+    (albumsQuery.data?.albums?.length ?? 0) > 0 ||
+    (playlistsQuery.data?.playlists?.length ?? 0) > 0;
+
+  if (!hasAnyResults) {
+    return null;
+  }
+
+  return (
+    <Fragment>
+      {artistsQuery.data?.artists && artistsQuery.data.artists.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="spotify-artists">
+            <Trans message="Spotify Artists" />
+          </PanelTitle>
+          <ContentGrid>
+            {artistsQuery.data.artists.map(artist => (
+              <SpotifyArtistGridItem key={artist.id} artist={artist} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {tracksQuery.data?.tracks && tracksQuery.data.tracks.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="spotify-tracks">
+            <Trans message="Spotify Tracks" />
+          </PanelTitle>
+          <ContentGrid>
+            {tracksQuery.data.tracks.map(track => (
+              <SpotifyTrackGridItem key={track.id} track={track} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {albumsQuery.data?.albums && albumsQuery.data.albums.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="spotify-albums">
+            <Trans message="Spotify Albums" />
+          </PanelTitle>
+          <ContentGrid>
+            {albumsQuery.data.albums.map(album => (
+              <SpotifyAlbumGridItem key={album.id} album={album} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {playlistsQuery.data?.playlists && playlistsQuery.data.playlists.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="spotify-playlists">
+            <Trans message="Spotify Playlists" />
+          </PanelTitle>
+          <ContentGrid>
+            {playlistsQuery.data.playlists.map(playlist => (
+              <SpotifyPlaylistGridItem key={playlist.id} playlist={playlist} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+    </Fragment>
+  );
+}
+
+// Spotify Panels
+interface SpotifyPanelProps {
+  searchQuery?: string;
+}
+
+// Spotify Artists Panel
+function SpotifyArtistsPanel({searchQuery}: SpotifyPanelProps) {
+  const query = useInfiniteSpotifySearch({
+    query: searchQuery || '',
+    type: 'artist',
+    limit: 20,
+  });
+
+  const artists = useInfiniteSpotifyItems<SpotifyArtist>(query, 'artists');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading Spotify artists" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('Spotify artists query error:', query.error);
+    return <SpotifyErrorState title="Spotify Artists" />;
+  }
+
+  if (artists.length === 0) {
+    return <SpotifyEmptyState title="Spotify Artists" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="Spotify Artists" />
+      </h2>
+      <ContentGrid>
+        {artists.map(artist => (
+          <SpotifyArtistGridItem key={artist.id} artist={artist} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// Spotify Tracks Panel
+function SpotifyTracksPanel({searchQuery}: SpotifyPanelProps) {
+  const query = useInfiniteSpotifySearch({
+    query: searchQuery || '',
+    type: 'track',
+    limit: 20,
+  });
+
+  const tracks = useInfiniteSpotifyItems<SpotifyTrack>(query, 'tracks');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading Spotify tracks" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('Spotify tracks query error:', query.error);
+    return <SpotifyErrorState title="Spotify Tracks" />;
+  }
+
+  if (tracks.length === 0) {
+    return <SpotifyEmptyState title="Spotify Tracks" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="Spotify Tracks" />
+      </h2>
+      <ContentGrid>
+        {tracks.map(track => (
+          <SpotifyTrackGridItem key={track.id} track={track} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// Spotify Albums Panel
+function SpotifyAlbumsPanel({searchQuery}: SpotifyPanelProps) {
+  const query = useInfiniteSpotifySearch({
+    query: searchQuery || '',
+    type: 'album',
+    limit: 20,
+  });
+
+  const albums = useInfiniteSpotifyItems<SpotifyAlbum>(query, 'albums');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading Spotify albums" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('Spotify albums query error:', query.error);
+    return <SpotifyErrorState title="Spotify Albums" />;
+  }
+
+  if (albums.length === 0) {
+    return <SpotifyEmptyState title="Spotify Albums" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="Spotify Albums" />
+      </h2>
+      <ContentGrid>
+        {albums.map(album => (
+          <SpotifyAlbumGridItem key={album.id} album={album} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// Spotify Playlists Panel
+function SpotifyPlaylistsPanel({searchQuery}: SpotifyPanelProps) {
+  const query = useInfiniteSpotifySearch({
+    query: searchQuery || '',
+    type: 'playlist',
+    limit: 20,
+  });
+
+  const playlists = useInfiniteSpotifyItems<SpotifyPlaylist>(query, 'playlists');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading Spotify playlists" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('Spotify playlists query error:', query.error);
+    return <SpotifyErrorState title="Spotify Playlists" />;
+  }
+
+  if (playlists.length === 0) {
+    return <SpotifyEmptyState title="Spotify Playlists" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="Spotify Playlists" />
+      </h2>
+      <ContentGrid>
+        {playlists.map(playlist => (
+          <SpotifyPlaylistGridItem key={playlist.id} playlist={playlist} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// Shared components
+interface SpotifyErrorStateProps {
+  title: string;
+}
+function SpotifyErrorState({title}: SpotifyErrorStateProps) {
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message={title} />
+      </h2>
+      <div className="flex items-center justify-center min-h-200 text-center">
+        <div className="text-muted">
+          <Trans message="Failed to load Spotify results. Please try again." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SpotifyEmptyStateProps {
+  title: string;
+  searchQuery?: string;
+}
+function SpotifyEmptyState({title, searchQuery}: SpotifyEmptyStateProps) {
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message={title} />
+      </h2>
+      <div className="flex items-center justify-center min-h-200 text-center">
+        <div className="text-muted">
+          <Trans
+            message='No results found for ":query"'
+            values={{query: searchQuery}}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Grid Item Components
+interface SpotifyArtistGridItemProps {
+  artist: SpotifyArtist;
+}
+function SpotifyArtistGridItem({artist}: SpotifyArtistGridItemProps) {
+  const handleClick = () => {
+    if (artist.spotify_url) {
+      window.open(artist.spotify_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded-full bg-alt">
+        {artist.image ? (
+          <img
+            src={artist.image}
+            alt={artist.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <div className="text-4xl text-muted">
+              {artist.name.charAt(0).toUpperCase()}
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {artist.name}
+        </div>
+        <div className="flex items-center gap-8 text-xs text-muted">
+          {artist.genres.length > 0 && (
+            <span className="truncate capitalize">{artist.genres[0]}</span>
+          )}
+          {artist.followers > 0 && (
+            <span>
+              {new Intl.NumberFormat('en', {notation: 'compact'}).format(
+                artist.followers
+              )}{' '}
+              followers
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SpotifyTrackGridItemProps {
+  track: SpotifyTrack;
+}
+function SpotifyTrackGridItem({track}: SpotifyTrackGridItemProps) {
+  const handleClick = () => {
+    if (track.spotify_url) {
+      window.open(track.spotify_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {track.image ? (
+          <img
+            src={track.image}
+            alt={track.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {track.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {track.artists.join(', ')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SpotifyAlbumGridItemProps {
+  album: SpotifyAlbum;
+}
+function SpotifyAlbumGridItem({album}: SpotifyAlbumGridItemProps) {
+  const handleClick = () => {
+    if (album.spotify_url) {
+      window.open(album.spotify_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {album.image ? (
+          <img
+            src={album.image}
+            alt={album.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {album.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {album.artists.join(', ')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SpotifyPlaylistGridItemProps {
+  playlist: SpotifyPlaylist;
+}
+function SpotifyPlaylistGridItem({playlist}: SpotifyPlaylistGridItemProps) {
+  const handleClick = () => {
+    if (playlist.spotify_url) {
+      window.open(playlist.spotify_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {playlist.image ? (
+          <img
+            src={playlist.image}
+            alt={playlist.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {playlist.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {playlist.owner} • {playlist.total_tracks} tracks
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===== SOUNDCLOUD COMPONENTS =====
+
+// SoundCloud Top Results Component
+interface SoundCloudTopResultsProps {
+  searchQuery: string;
+}
+function SoundCloudTopResults({searchQuery}: SoundCloudTopResultsProps) {
+  const tracksQuery = useSoundCloudSearch({query: searchQuery, type: 'tracks', limit: 5});
+  const playlistsQuery = useSoundCloudSearch({query: searchQuery, type: 'playlists', limit: 5});
+  const usersQuery = useSoundCloudSearch({query: searchQuery, type: 'users', limit: 5});
+  const albumsQuery = useSoundCloudSearch({query: searchQuery, type: 'albums', limit: 5});
+
+  const isLoading =
+    tracksQuery.isLoading ||
+    playlistsQuery.isLoading ||
+    usersQuery.isLoading ||
+    albumsQuery.isLoading;
+
+  if (isLoading) {
+    return null; // Don't show loading for top results
+  }
+
+  const hasAnyResults =
+    (tracksQuery.data?.tracks?.length ?? 0) > 0 ||
+    (playlistsQuery.data?.playlists?.length ?? 0) > 0 ||
+    (usersQuery.data?.users?.length ?? 0) > 0 ||
+    (albumsQuery.data?.albums?.length ?? 0) > 0;
+
+  if (!hasAnyResults) {
+    return null;
+  }
+
+  return (
+    <Fragment>
+      {tracksQuery.data?.tracks && tracksQuery.data.tracks.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="soundcloud-tracks">
+            <Trans message="SoundCloud Tracks" />
+          </PanelTitle>
+          <ContentGrid>
+            {tracksQuery.data.tracks.map(track => (
+              <SoundCloudTrackGridItem key={track.id} track={track} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {playlistsQuery.data?.playlists && playlistsQuery.data.playlists.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="soundcloud-playlists">
+            <Trans message="SoundCloud Playlists" />
+          </PanelTitle>
+          <ContentGrid>
+            {playlistsQuery.data.playlists.map(playlist => (
+              <SoundCloudPlaylistGridItem key={playlist.id} playlist={playlist} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {usersQuery.data?.users && usersQuery.data.users.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="soundcloud-users">
+            <Trans message="SoundCloud Users" />
+          </PanelTitle>
+          <ContentGrid>
+            {usersQuery.data.users.map(user => (
+              <SoundCloudUserGridItem key={user.id} user={user} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+      {albumsQuery.data?.albums && albumsQuery.data.albums.length > 0 && (
+        <div className="py-24">
+          <PanelTitle to="soundcloud-albums">
+            <Trans message="SoundCloud Albums" />
+          </PanelTitle>
+          <ContentGrid>
+            {albumsQuery.data.albums.map(album => (
+              <SoundCloudAlbumGridItem key={album.id} album={album} />
+            ))}
+          </ContentGrid>
+        </div>
+      )}
+    </Fragment>
+  );
+}
+
+// SoundCloud Panels
+interface SoundCloudPanelProps {
+  searchQuery?: string;
+}
+
+// SoundCloud Tracks Panel
+function SoundCloudTracksPanel({searchQuery}: SoundCloudPanelProps) {
+  const query = useInfiniteSoundCloudSearch({
+    query: searchQuery || '',
+    type: 'tracks',
+    limit: 20,
+  });
+
+  const tracks = useInfiniteSoundCloudItems<SoundCloudTrack>(query, 'tracks');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading SoundCloud tracks" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('SoundCloud tracks query error:', query.error);
+    return <SoundCloudErrorState title="SoundCloud Tracks" />;
+  }
+
+  if (tracks.length === 0) {
+    return <SoundCloudEmptyState title="SoundCloud Tracks" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="SoundCloud Tracks" />
+      </h2>
+      <ContentGrid>
+        {tracks.map(track => (
+          <SoundCloudTrackGridItem key={track.id} track={track} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// SoundCloud Playlists Panel
+function SoundCloudPlaylistsPanel({searchQuery}: SoundCloudPanelProps) {
+  const query = useInfiniteSoundCloudSearch({
+    query: searchQuery || '',
+    type: 'playlists',
+    limit: 20,
+  });
+
+  const playlists = useInfiniteSoundCloudItems<SoundCloudPlaylist>(query, 'playlists');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading SoundCloud playlists" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('SoundCloud playlists query error:', query.error);
+    return <SoundCloudErrorState title="SoundCloud Playlists" />;
+  }
+
+  if (playlists.length === 0) {
+    return <SoundCloudEmptyState title="SoundCloud Playlists" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="SoundCloud Playlists" />
+      </h2>
+      <ContentGrid>
+        {playlists.map(playlist => (
+          <SoundCloudPlaylistGridItem key={playlist.id} playlist={playlist} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// SoundCloud Users Panel
+function SoundCloudUsersPanel({searchQuery}: SoundCloudPanelProps) {
+  const query = useInfiniteSoundCloudSearch({
+    query: searchQuery || '',
+    type: 'users',
+    limit: 20,
+  });
+
+  const users = useInfiniteSoundCloudItems<SoundCloudUser>(query, 'users');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading SoundCloud users" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('SoundCloud users query error:', query.error);
+    return <SoundCloudErrorState title="SoundCloud Users" />;
+  }
+
+  if (users.length === 0) {
+    return <SoundCloudEmptyState title="SoundCloud Users" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="SoundCloud Users" />
+      </h2>
+      <ContentGrid>
+        {users.map(user => (
+          <SoundCloudUserGridItem key={user.id} user={user} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// SoundCloud Albums Panel
+function SoundCloudAlbumsPanel({searchQuery}: SoundCloudPanelProps) {
+  const query = useInfiniteSoundCloudSearch({
+    query: searchQuery || '',
+    type: 'albums',
+    limit: 20,
+  });
+
+  const albums = useInfiniteSoundCloudItems<SoundCloudAlbum>(query, 'albums');
+
+  if (query.isPending && !query.isFetchingNextPage) {
+    return (
+      <div className="flex items-center justify-center min-h-400">
+        <ProgressCircle isIndeterminate aria-label="Loading SoundCloud albums" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    console.error('SoundCloud albums query error:', query.error);
+    return <SoundCloudErrorState title="SoundCloud Albums" />;
+  }
+
+  if (albums.length === 0) {
+    return <SoundCloudEmptyState title="SoundCloud Albums" searchQuery={searchQuery} />;
+  }
+
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message="SoundCloud Albums" />
+      </h2>
+      <ContentGrid>
+        {albums.map(album => (
+          <SoundCloudAlbumGridItem key={album.id} album={album} />
+        ))}
+      </ContentGrid>
+      <InfiniteScrollSentinel query={query} />
+    </div>
+  );
+}
+
+// SoundCloud Shared Components
+interface SoundCloudErrorStateProps {
+  title: string;
+}
+function SoundCloudErrorState({title}: SoundCloudErrorStateProps) {
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message={title} />
+      </h2>
+      <div className="flex items-center justify-center min-h-200 text-center">
+        <div className="text-muted">
+          <Trans message="Failed to load SoundCloud results. Please try again." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SoundCloudEmptyStateProps {
+  title: string;
+  searchQuery?: string;
+}
+function SoundCloudEmptyState({title, searchQuery}: SoundCloudEmptyStateProps) {
+  return (
+    <div className="py-24">
+      <h2 className="mb-24 text-2xl font-medium">
+        <Trans message={title} />
+      </h2>
+      <div className="flex items-center justify-center min-h-200 text-center">
+        <div className="text-muted">
+          <Trans
+            message='No results found for ":query"'
+            values={{query: searchQuery}}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// SoundCloud Grid Item Components
+interface SoundCloudTrackGridItemProps {
+  track: SoundCloudTrack;
+}
+function SoundCloudTrackGridItem({track}: SoundCloudTrackGridItemProps) {
+  const handleClick = () => {
+    if (track.soundcloud_url) {
+      window.open(track.soundcloud_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {track.image ? (
+          <img
+            src={track.image}
+            alt={track.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+        {/* SoundCloud badge */}
+        <div className="absolute bottom-8 right-8 rounded bg-[#ff5500] px-6 py-2 text-xs font-medium text-white">
+          SC
+        </div>
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {track.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {track.user.name}
+        </div>
+        <div className="flex items-center gap-8 text-xs text-muted mt-4">
+          {track.playback_count > 0 && (
+            <span>
+              {new Intl.NumberFormat('en', {notation: 'compact'}).format(
+                track.playback_count
+              )}{' '}
+              plays
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SoundCloudPlaylistGridItemProps {
+  playlist: SoundCloudPlaylist;
+}
+function SoundCloudPlaylistGridItem({playlist}: SoundCloudPlaylistGridItemProps) {
+  const handleClick = () => {
+    if (playlist.soundcloud_url) {
+      window.open(playlist.soundcloud_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {playlist.image ? (
+          <img
+            src={playlist.image}
+            alt={playlist.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+        {/* SoundCloud badge */}
+        <div className="absolute bottom-8 right-8 rounded bg-[#ff5500] px-6 py-2 text-xs font-medium text-white">
+          SC
+        </div>
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {playlist.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {playlist.user.name} • {playlist.track_count} tracks
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SoundCloudUserGridItemProps {
+  user: SoundCloudUser;
+}
+function SoundCloudUserGridItem({user}: SoundCloudUserGridItemProps) {
+  const handleClick = () => {
+    if (user.soundcloud_url) {
+      window.open(user.soundcloud_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded-full bg-alt">
+        {user.image ? (
+          <img
+            src={user.image}
+            alt={user.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <div className="text-4xl text-muted">
+              {user.name.charAt(0).toUpperCase()}
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+        {/* SoundCloud badge */}
+        <div className="absolute bottom-8 right-8 rounded bg-[#ff5500] px-6 py-2 text-xs font-medium text-white">
+          SC
+        </div>
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {user.name}
+        </div>
+        <div className="flex items-center gap-8 text-xs text-muted">
+          {user.track_count > 0 && (
+            <span>{user.track_count} tracks</span>
+          )}
+          {user.followers_count > 0 && (
+            <span>
+              {new Intl.NumberFormat('en', {notation: 'compact'}).format(
+                user.followers_count
+              )}{' '}
+              followers
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SoundCloudAlbumGridItemProps {
+  album: SoundCloudAlbum;
+}
+function SoundCloudAlbumGridItem({album}: SoundCloudAlbumGridItemProps) {
+  const handleClick = () => {
+    if (album.soundcloud_url) {
+      window.open(album.soundcloud_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  return (
+    <div
+      className="group cursor-pointer"
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          handleClick();
+        }
+      }}
+    >
+      <div className="relative mb-12 aspect-square overflow-hidden rounded bg-alt">
+        {album.image ? (
+          <img
+            src={album.image}
+            alt={album.name}
+            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-alt">
+            <MusicNoteIcon className="text-4xl text-muted" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+        {/* SoundCloud badge */}
+        <div className="absolute bottom-8 right-8 rounded bg-[#ff5500] px-6 py-2 text-xs font-medium text-white">
+          SC
+        </div>
+      </div>
+      <div className="text-sm">
+        <div className="mb-4 truncate font-medium group-hover:underline">
+          {album.name}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {album.user.name} • {album.track_count} tracks
+        </div>
+      </div>
+    </div>
   );
 }

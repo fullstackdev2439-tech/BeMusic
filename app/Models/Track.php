@@ -43,6 +43,15 @@ class Track extends BaseModel
         'duration' => 'integer',
         'position' => 'integer',
         'added_at' => 'datetime',
+        'danceability' => 'float',
+        'energy' => 'float',
+        'speechiness' => 'float',
+        'acousticness' => 'float',
+        'instrumentalness' => 'float',
+        'liveness' => 'float',
+        'valence' => 'float',
+        'tempo' => 'float',
+        'loudness' => 'float',
     ];
 
     protected $appends = ['model_type'];

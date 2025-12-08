@@ -11,7 +11,7 @@ class SpotifyHttpClient
 
     static string $baseUrl = 'https://api.spotify.com/v1';
 
-    public function get(string $uri): array
+    public function get(string $uri, int $timeout = 10): array
     {
         if (!$this->token) {
             $this->getToken();
@@ -20,7 +20,7 @@ class SpotifyHttpClient
         try {
             return Http::throw()
                 ->withHeaders(['Authorization' => 'Bearer ' . $this->token])
-                ->timeout(10)
+                ->timeout($timeout)
                 ->get("https://api.spotify.com/v1/$uri")
                 ->json();
         } catch (RequestException $e) {

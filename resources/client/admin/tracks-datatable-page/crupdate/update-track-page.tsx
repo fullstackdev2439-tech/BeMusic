@@ -58,9 +58,11 @@ function PageContent({track, wrapInContainer}: PageContentProps) {
     <CrupdateResourceLayout
       form={form}
       onSubmit={values => {
-        updateTrack.mutate(values);
+        updateTrack.mutate({...values, id: track.id});
       }}
-      title={<Trans message="Edit “:name“ track" values={{name: track.name}} />}
+      title={
+        <Trans message='Edit ":name" track' values={{name: track.name}} />
+      }
       isLoading={updateTrack.isPending}
       disableSaveWhenNotDirty
       wrapInContainer={wrapInContainer}

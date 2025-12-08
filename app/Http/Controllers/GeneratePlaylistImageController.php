@@ -9,6 +9,7 @@ use Common\Files\FileEntry;
 use Common\Files\FileEntryPayload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class GeneratePlaylistImageController extends BaseController
@@ -21,21 +22,12 @@ class GeneratePlaylistImageController extends BaseController
 
         $openaiKey = config('services.openai.key');
 
-        print_r($openaiKey);
-        print_r("\n");
-        print_r($validated);
-        print_r("\n");
-        print_r($request->all());
-        print_r("\n");
-        print_r($request->input('description'));
-        print_r("\n");
-
         if (!$openaiKey) {
             return $this->error('OpenAI API key is not configured', [], 500);
         }
 
         try {
-            // Call OpenAI DALL-E API to generate image
+            // Call OpenAI DALL-E API to generate image with base64 response
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . $openaiKey,
                 'Content-Type' => 'application/json',
@@ -45,9 +37,14 @@ class GeneratePlaylistImageController extends BaseController
                 'n' => 1,
                 'size' => '1024x1024',
                 'quality' => 'standard',
+                'response_format' => 'b64_json', // Request base64 format
             ]);
 
             if (!$response->successful()) {
+                Log::error('OpenAI API Error:', [
+                    'status' => $response->status(),
+                    'body' => $response->body()
+                ]);
                 return $this->error(
                     'Failed to generate image: ' . $response->body(),
                     [],
@@ -55,10 +52,18 @@ class GeneratePlaylistImageController extends BaseController
                 );
             }
 
-            $imageUrl = $response->json('data.0.url');
+            // Get base64 image data from response
+            $base64Image = $response->json('data.0.b64_json');
+            
+            if (!$base64Image) {
+                Log::error('No base64 image data in response:', ['response' => $response->json()]);
+                return $this->error('No image data received from OpenAI', [], 500);
+            }
 
-            // Download the generated image
-            $imageContent = Http::timeout(30)->get($imageUrl)->body();
+            Log::info('Generated image base64 length:', ['length' => strlen($base64Image)]);
+
+            // Decode base64 image content
+            $imageContent = base64_decode($base64Image);
 
             // Store the image
             $filename = 'ai-playlist-' . Str::random(10) . '.png';
@@ -76,6 +81,11 @@ class GeneratePlaylistImageController extends BaseController
 
             $fileEntry = app(CreateFileEntry::class)->execute($payload);
 
+            Log::info('Image saved successfully:', [
+                'file_id' => $fileEntry->id,
+                'url' => $fileEntry->url
+            ]);
+
             return $this->success([
                 'image' => [
                     'url' => $fileEntry->url,
@@ -83,6 +93,10 @@ class GeneratePlaylistImageController extends BaseController
                 ],
             ]);
         } catch (\Exception $e) {
+            Log::error('Failed to generate image:', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
             return $this->error(
                 'Failed to generate image: ' . $e->getMessage(),
                 [],

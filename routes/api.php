@@ -18,9 +18,15 @@ use App\Http\Controllers\ArtistAlbumsController;
 use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\BackstageRequestController;
 use App\Http\Controllers\DownloadLocalTrackController;
+use App\Http\Controllers\FetchSpotifyTrackDataController;
 use App\Http\Controllers\GeneratePlaylistImageController;
+use App\Http\Controllers\GenerateAIPlaylistController;
+use App\Http\Controllers\ProcessZipPlaylistController;
+use App\Http\Controllers\SpotifySearchController;
+use App\Http\Controllers\SoundCloudSearchController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\ImportMediaController;
+use App\Http\Controllers\ImportSoundCloudController;
 use App\Http\Controllers\InsightsReportController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\LyricsController;
@@ -54,6 +60,7 @@ use Common\Channels\ChannelItemController;
 Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verified']], function() {
     // SEARCH
     Route::get('search/audio/{trackId}/{artistName}/{trackName}', [SearchController::class, 'searchAudio']);
+    Route::get('search/combined', [SearchController::class, 'combinedSearch']);
     Route::get('search', [SearchController::class, 'index']);
     Route::get('search/model/{modelType}', [SearchController::class, 'searchSingleModelType']);
     Route::get('search/suggestions/artist', [ArtistSearchSuggestionsController::class, 'index']);
@@ -84,6 +91,16 @@ Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verifi
     Route::post('playlists/{id}/tracks/remove', [PlaylistTracksController::class, 'remove']);
     Route::post('playlists/{playlist}/tracks/order', [PlaylistTracksOrderController::class, 'change']);
     Route::post('playlists/generate-image', [GeneratePlaylistImageController::class, 'generate']);
+    Route::post('playlists/generate-ai-params', [GenerateAIPlaylistController::class, 'generate']);
+    Route::post('playlists/create-ai-playlist', [GenerateAIPlaylistController::class, 'createPlaylist']);
+    Route::post('playlists/process-zip', [ProcessZipPlaylistController::class, 'process']);
+    Route::post('playlists/create-from-zip', [ProcessZipPlaylistController::class, 'createPlaylistWithTracks']);
+    
+    // SPOTIFY SEARCH
+    Route::get('spotify/search', [SpotifySearchController::class, 'search']);
+
+    // SOUNDCLOUD SEARCH
+    Route::get('soundcloud/search', [SoundCloudSearchController::class, 'search']);
 
     // ARTISTS
     Route::get('artists', [ArtistController::class, 'index']);
@@ -111,6 +128,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verifi
     Route::get('tracks/{track}', [TrackController::class, 'show']);
     Route::delete('tracks/{ids}', [TrackController::class, 'destroy']);
     Route::post('tracks/{fileEntry}/extract-metadata', [TrackFileMetadataController::class, 'extract']);
+    Route::get('tracks/spotify/{spotifyId}/fetch-data', [FetchSpotifyTrackDataController::class, 'fetch']);
 
     // TRACK PLAYS
     Route::post('player/tracks', [PlayerTracksController::class, 'index']);
@@ -172,6 +190,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['optionalAuth:sanctum', 'verifi
 
     // IMPORT
     Route::post('import-media/single-item', [ImportMediaController::class, 'import']);
+    Route::post('import-media/soundcloud', [ImportSoundCloudController::class, 'importTrack']);
 
     // LANDING
     Route::get('landing/artists', [LandingPageController::class, 'artists']);

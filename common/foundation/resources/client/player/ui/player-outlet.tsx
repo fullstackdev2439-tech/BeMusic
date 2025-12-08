@@ -4,6 +4,7 @@ import {YoutubeProvider} from '@common/player/providers/youtube/youtube-provider
 import {usePlayerStore} from '@common/player/hooks/use-player-store';
 import {HtmlVideoProvider} from '@common/player/providers/html-video-provider';
 import {HtmlAudioProvider} from '@common/player/providers/html-audio-provider';
+import {SoundcloudProvider} from '@common/player/providers/soundcloud-provider';
 
 const HlsProvider = React.lazy(
   () => import('@common/player/providers/hls-provider'),
@@ -51,6 +52,8 @@ function Provider() {
           <DashProvider />
         </Suspense>
       );
+    case 'soundcloud':
+      return <SoundcloudProvider />;
     default:
       return null;
   }

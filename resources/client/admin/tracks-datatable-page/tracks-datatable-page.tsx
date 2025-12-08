@@ -14,7 +14,9 @@ import {DialogTrigger} from '@ui/overlays/dialog/dialog-trigger';
 import {Tooltip} from '@ui/tooltip/tooltip';
 import {IconButton} from '@ui/buttons/icon-button';
 import {ImportTrackDialog} from '@app/admin/tracks-datatable-page/import-track-dialog';
+import {ImportSoundCloudTrackDialog} from '@app/admin/tracks-datatable-page/import-soundcloud-track-dialog';
 import {PublishIcon} from '@ui/icons/material/Publish';
+import {CloudDownloadIcon} from '@ui/icons/material/CloudDownload';
 
 export function TracksDatatablePage() {
   return (
@@ -42,14 +44,15 @@ export function TracksDatatablePage() {
 function Actions() {
   const {spotify_is_setup} = useSettings();
   const navigate = useNavigate();
+
   return (
     <Fragment>
       {spotify_is_setup && (
         <DialogTrigger
           type="modal"
-          onClose={album => {
-            if (album) {
-              navigate(`/admin/tracks/${album.id}/edit`);
+          onClose={track => {
+            if (track?.id) {
+              navigate(`/admin/tracks/${track.id}/edit`);
             }
           }}
         >
@@ -66,6 +69,26 @@ function Actions() {
           <ImportTrackDialog />
         </DialogTrigger>
       )}
+      <DialogTrigger
+        type="modal"
+        onClose={response => {
+          if (response?.track?.id) {
+            navigate(`/admin/tracks/${response.track.id}/edit`);
+          }
+        }}
+      >
+        <Tooltip label={<Trans message="Import from SoundCloud" />}>
+          <IconButton
+            variant="outline"
+            color="primary"
+            className="flex-shrink-0"
+            size="sm"
+          >
+            <CloudDownloadIcon />
+          </IconButton>
+        </Tooltip>
+        <ImportSoundCloudTrackDialog />
+      </DialogTrigger>
       <DataTableAddItemButton elementType={Link} to="new">
         <Trans message="Add new track" />
       </DataTableAddItemButton>

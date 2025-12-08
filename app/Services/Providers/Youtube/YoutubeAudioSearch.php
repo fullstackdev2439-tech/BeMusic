@@ -3,6 +3,7 @@
 use App\Models\Track;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -18,10 +19,19 @@ class YoutubeAudioSearch
         $artistName = urldecode($artistName);
         $trackName = urldecode($trackName);
 
+        try {
         if (settings('youtube.search_method') === 'site') {
             $results = $this->viaScraping($artistName, $trackName);
         } else {
             $results = $this->viaApi($artistName, $trackName);
+            }
+        } catch (\Exception $e) {
+            Log::warning('YouTube audio search failed: ' . $e->getMessage(), [
+                'artist' => $artistName,
+                'track' => $trackName,
+                'method' => settings('youtube.search_method') ?: 'site',
+            ]);
+            return [];
         }
 
         if (settings('youtube.store_id') && count($results)) {

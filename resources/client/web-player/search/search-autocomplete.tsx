@@ -4,7 +4,7 @@ import {Item} from '@ui/forms/listbox/item';
 import {ComboBox} from '@ui/forms/combobox/combobox';
 import React, {cloneElement, ReactElement, useState} from 'react';
 import {useTrans} from '@ui/i18n/use-trans';
-import {useSearchResults} from '@app/web-player/search/requests/use-search-results';
+import {useCombinedSearch} from '@app/web-player/search/requests/use-combined-search';
 import {ARTIST_MODEL} from '@app/web-player/artists/artist';
 import {ALBUM_MODEL} from '@app/web-player/albums/album';
 import {TRACK_MODEL} from '@app/web-player/tracks/track';
@@ -55,10 +55,18 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState(searchQuery || '');
   const [isOpen, setIsOpen] = useState(false);
-  const {isFetching, data} = useSearchResults({
+  
+  // Use the new combined search that fetches both local and Spotify results
+  const {isFetching, data} = useCombinedSearch({
     loader: 'search',
     query,
   });
+
+  // Extract Spotify results from combined response
+  const spotifyArtists = data?.spotify?.artists || [];
+  const spotifyTracks = data?.spotify?.tracks || [];
+  const spotifyAlbums = data?.spotify?.albums || [];
+  const spotifyPlaylists = data?.spotify?.playlists || [];
 
   return (
     <form
@@ -245,6 +253,152 @@ export function SearchAutocomplete({className}: SearchAutocompleteProps) {
             })}
           </Section>
         ))}
+
+        {/* Spotify Artists Section */}
+        {spotifyArtists.length > 0 && (
+            <Section
+              key="spotify-artists"
+              label={<Trans message="Spotify Artists" />}
+            >
+              {spotifyArtists.map(artist => {
+                const key = `spotify-artist-${artist.id}`;
+                return (
+                  <Item
+                    key={key}
+                    value={key}
+                    onSelected={() => {
+                      setIsOpen(false);
+                      if (artist.external_url) {
+                        window.open(artist.external_url, '_blank');
+                      }
+                    }}
+                    startIcon={
+                      <img
+                        src={artist.image || '/default-artist.png'}
+                        alt={artist.name}
+                        className="h-48 w-48 rounded-full object-cover"
+                      />
+                    }
+                    description={<Trans message="Spotify Artist" />}
+                    textLabel={artist.name}
+                  >
+                    <div>{artist.name}</div>
+                  </Item>
+                );
+              })}
+            </Section>
+          )}
+
+        {/* Spotify Tracks Section */}
+        {spotifyTracks.length > 0 && (
+            <Section
+              key="spotify-tracks"
+              label={<Trans message="Spotify Tracks" />}
+            >
+              {spotifyTracks.map(track => {
+                const key = `spotify-track-${track.id}`;
+                const artistNames = track.artists
+                  .map(a => a.name)
+                  .join(', ');
+                return (
+                  <Item
+                    key={key}
+                    value={key}
+                    onSelected={() => {
+                      setIsOpen(false);
+                      if (track.external_url) {
+                        window.open(track.external_url, '_blank');
+                      }
+                    }}
+                    startIcon={
+                      <img
+                        src={track.image || '/default-album.png'}
+                        alt={track.name}
+                        className="h-48 w-48 rounded object-cover"
+                      />
+                    }
+                    description={<div>{artistNames}</div>}
+                    textLabel={track.name}
+                  >
+                    <div>{track.name}</div>
+                  </Item>
+                );
+              })}
+            </Section>
+          )}
+
+        {/* Spotify Albums Section */}
+        {spotifyAlbums.length > 0 && (
+            <Section
+              key="spotify-albums"
+              label={<Trans message="Spotify Albums" />}
+            >
+              {spotifyAlbums.map(album => {
+                const key = `spotify-album-${album.id}`;
+                const artistNames = album.artists
+                  .map(a => a.name)
+                  .join(', ');
+                return (
+                  <Item
+                    key={key}
+                    value={key}
+                    onSelected={() => {
+                      setIsOpen(false);
+                      if (album.external_url) {
+                        window.open(album.external_url, '_blank');
+                      }
+                    }}
+                    startIcon={
+                      <img
+                        src={album.image || '/default-album.png'}
+                        alt={album.name}
+                        className="h-48 w-48 rounded object-cover"
+                      />
+                    }
+                    description={<div>{artistNames}</div>}
+                    textLabel={album.name}
+                  >
+                    <div>{album.name}</div>
+                  </Item>
+                );
+              })}
+            </Section>
+          )}
+
+        {/* Spotify Playlists Section */}
+        {spotifyPlaylists.length > 0 && (
+            <Section
+              key="spotify-playlists"
+              label={<Trans message="Spotify Playlists" />}
+            >
+              {spotifyPlaylists.map(playlist => {
+                const key = `spotify-playlist-${playlist.id}`;
+                return (
+                  <Item
+                    key={key}
+                    value={key}
+                    onSelected={() => {
+                      setIsOpen(false);
+                      if (playlist.external_url) {
+                        window.open(playlist.external_url, '_blank');
+                      }
+                    }}
+                    startIcon={
+                      <img
+                        src={playlist.image || '/default-playlist.png'}
+                        alt={playlist.name}
+                        className="h-48 w-48 rounded object-cover"
+                      />
+                    }
+                    description={<div>{playlist.owner}</div>}
+                    textLabel={playlist.name}
+                  >
+                    <div>{playlist.name}</div>
+                  </Item>
+                );
+              })}
+            </Section>
+          )}
       </ComboBox>
     </form>
   );

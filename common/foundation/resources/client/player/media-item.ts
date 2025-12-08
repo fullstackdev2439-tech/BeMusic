@@ -3,7 +3,7 @@ import {MediaStreamType} from '@common/player/state/player-state';
 interface BaseMediaItem<T = any> {
   id: string | number;
   groupId?: string | number;
-  provider: 'youtube' | 'htmlAudio' | 'htmlVideo' | 'hls' | 'dash';
+  provider: 'youtube' | 'htmlAudio' | 'htmlVideo' | 'hls' | 'dash' | 'soundcloud';
   meta?: T;
   initialTime?: number;
   poster?: string;
@@ -42,9 +42,15 @@ export interface HtmlVideoMediaItem<T = any> extends BaseMediaItem<T> {
   src: string;
 }
 
+export interface SoundcloudMediaItem<T = any> extends BaseMediaItem<T> {
+  provider: 'soundcloud';
+  src: string;
+}
+
 export type MediaItem<T = any> =
   | YoutubeMediaItem<T>
   | HtmlAudioMediaItem<T>
   | HtmlVideoMediaItem<T>
   | HlsMediaItem<T>
-  | DashMediaItem<T>;
+  | DashMediaItem<T>
+  | SoundcloudMediaItem<T>;

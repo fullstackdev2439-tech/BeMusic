@@ -18,6 +18,7 @@ export function useUpdateTrackForm(
   const form = useForm<UpdateTrackPayload>({
     defaultValues: {
       ...track,
+      id: (track as Track).id,
       image: track.image || (track as Track).album?.image,
     },
   });

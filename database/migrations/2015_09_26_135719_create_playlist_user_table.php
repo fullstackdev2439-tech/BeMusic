@@ -16,7 +16,7 @@ class CreatePlaylistUserTable extends Migration {
 			$table->increments('id');
 			$table->integer('playlist_id')->unsigned();
 			$table->integer('user_id')->unsigned();
-			$table->boolean('owner')->unsigned()->default(1)->index();
+			$table->boolean('editor')->unsigned()->default(1)->index();
 
 			$table->unique(['playlist_id', 'user_id']);
 

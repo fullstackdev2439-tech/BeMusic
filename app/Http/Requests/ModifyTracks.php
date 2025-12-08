@@ -35,6 +35,16 @@ class ModifyTracks extends BaseFormRequest
             'album_id'           => 'nullable|integer|min:1|exists:albums,id',
             'artists'            => 'required|array|min:1',
             'artists.*'          => ['required', 'regex:/[0-9]+|CURRENT_USER/i'],
+            // Spotify audio features
+            'danceability'       => 'nullable|numeric|min:0|max:1',
+            'energy'             => 'nullable|numeric|min:0|max:1',
+            'speechiness'        => 'nullable|numeric|min:0|max:1',
+            'acousticness'       => 'nullable|numeric|min:0|max:1',
+            'instrumentalness'   => 'nullable|numeric|min:0|max:1',
+            'liveness'           => 'nullable|numeric|min:0|max:1',
+            'valence'            => 'nullable|numeric|min:0|max:1',
+            'tempo'              => 'nullable|numeric|min:0|max:1000',
+            'loudness'           => 'nullable|numeric|min:-60|max:10',
         ];
     }
 }

@@ -8,9 +8,13 @@ const audioRegex =
 const youtubeUrlRegex =
   /(?:youtu\.be|youtube|youtube\.com|youtube-nocookie\.com)\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|)((?:\w|-){11})/;
 const youtubeIdRegex = /^((?:\w|-){11})$/;
+const soundcloudUrlRegex = /(?:api-v2\.soundcloud\.com|soundcloud\.com)/i;
+
 export function guessPlayerProvider(src: string): MediaItem['provider'] {
   if (youtubeUrlRegex.test(src) || youtubeIdRegex.test(src)) {
     return 'youtube';
+  } else if (soundcloudUrlRegex.test(src)) {
+    return 'soundcloud';
   } else if (audioRegex.test(src)) {
     return 'htmlAudio';
   } else if (hlsRegex.test(src)) {
