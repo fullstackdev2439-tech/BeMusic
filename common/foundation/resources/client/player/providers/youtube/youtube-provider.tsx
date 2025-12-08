@@ -103,8 +103,13 @@ export function YoutubeProvider() {
   useEffect(() => {
     addGlobalListener(window, 'message', event => {
       const e = event as MessageEvent;
+      // Accept messages from both youtube.com and youtube-nocookie.com
+      // as YouTube may send messages from either domain
+      const isYoutubeOrigin = 
+        e.origin === 'https://www.youtube.com' || 
+        e.origin === 'https://www.youtube-nocookie.com';
       if (
-        e.origin === origin &&
+        isYoutubeOrigin &&
         e.source === iframeRef.current?.contentWindow
       ) {
         handleYoutubeEmbedMessage(e, internalStateRef, iframeRef, store);
@@ -135,10 +140,10 @@ export function YoutubeProvider() {
         setTimeout(() => {
           iframeRef.current?.contentWindow?.postMessage(
             JSON.stringify({event: 'listening'}),
-            '*',
+            origin,
           );
           registerApi();
-        });
+        }, 100);
       }}
     />
   );
