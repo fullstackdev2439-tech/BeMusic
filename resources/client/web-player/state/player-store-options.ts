@@ -26,16 +26,118 @@ const failedVideoId = ' ';
 const failedVideoIds = new Set<string>();
 let tracksSkippedDueToError = 0;
 
-async function resolveSrc(
+// Gapless playback: track pre-loading state
+interface PreloadedTrack {
+  mediaItem: MediaItem<Track>;
+  resolvedSrc?: string;
+}
+let preloadedNextTrack: PreloadedTrack | null = null;
+let isPreloading = false;
+// Time in seconds before track end to start pre-loading next track
+const PRELOAD_THRESHOLD_SECONDS = 5;
+
+/**
+ * Core function to resolve YouTube video ID for a track
+ * This does the actual API call without checking pre-loaded cache
+ */
+async function resolveYoutubeSrcCore(
   media: YoutubeMediaItem<Track>,
-): Promise<YoutubeMediaItem> {
+): Promise<string> {
   const results = await findYoutubeVideosForTrack(media.meta!);
   // Find first video ID that did not error out yet
   const match = results?.find(r => !failedVideoIds.has(`${r.id}`))?.id;
+  return match || failedVideoId;
+}
+
+async function resolveSrc(
+  media: YoutubeMediaItem<Track>,
+): Promise<YoutubeMediaItem> {
+  // Check if this track was pre-loaded for gapless playback
+  if (preloadedNextTrack?.mediaItem.id === media.id && preloadedNextTrack.resolvedSrc) {
+    console.log('[Gapless] Using pre-loaded src for:', media.meta?.name);
+    const resolvedSrc = preloadedNextTrack.resolvedSrc;
+    // Clear the pre-loaded track since we're using it now
+    clearPreloadedTrack();
+    return {
+      ...media,
+      src: resolvedSrc,
+    };
+  }
+  
+  const src = await resolveYoutubeSrcCore(media);
   return {
     ...media,
-    src: match || failedVideoId,
+    src,
   };
+}
+
+/**
+ * Pre-load the next track for gapless playback
+ * This resolves YouTube src if needed and caches it
+ */
+async function preloadNextTrack(
+  nextMedia: MediaItem<Track> | undefined,
+): Promise<void> {
+  if (!nextMedia || isPreloading) return;
+  
+  // Don't pre-load if it's the same track we already pre-loaded
+  if (preloadedNextTrack?.mediaItem.id === nextMedia.id) return;
+  
+  isPreloading = true;
+  
+  try {
+    let resolvedSrc: string | undefined;
+    
+    // If it's a YouTube track that needs src resolution
+    if (nextMedia.provider === 'youtube' && nextMedia.src === 'resolve') {
+      // Use core function to avoid recursion
+      resolvedSrc = await resolveYoutubeSrcCore(nextMedia as YoutubeMediaItem<Track>);
+    }
+    
+    preloadedNextTrack = {
+      mediaItem: nextMedia,
+      resolvedSrc,
+    };
+    
+    console.log('[Gapless] Pre-loaded next track:', nextMedia.meta?.name);
+  } catch (error) {
+    console.warn('[Gapless] Failed to pre-load next track:', error);
+    preloadedNextTrack = null;
+  } finally {
+    isPreloading = false;
+  }
+}
+
+/**
+ * Get the next media item from the queue
+ */
+function getNextMediaFromState(state: any): MediaItem<Track> | undefined {
+  const {shuffledQueue, cuedMedia, repeat} = state;
+  
+  if (!cuedMedia || !shuffledQueue?.length) return undefined;
+  
+  const currentIndex = shuffledQueue.findIndex(
+    (item: MediaItem) => item.id === cuedMedia.id
+  );
+  
+  if (currentIndex === -1) return undefined;
+  
+  // Get next track based on repeat mode
+  if (currentIndex < shuffledQueue.length - 1) {
+    return shuffledQueue[currentIndex + 1];
+  } else if (repeat === 'all') {
+    // Loop back to first track
+    return shuffledQueue[0];
+  }
+  
+  return undefined;
+}
+
+/**
+ * Clear pre-loaded track cache
+ */
+function clearPreloadedTrack(): void {
+  preloadedNextTrack = null;
 }
 
 function setMediaSessionMetadata(media: MediaItem<Track>) {
@@ -111,6 +213,27 @@ export const playerStoreOptions: Partial<PlayerStoreOptions> = {
 
       document.title = title;
     },
+    // Gapless playback: pre-load next track when approaching end of current track
+    progress: ({currentTime, state}) => {
+      const {mediaDuration, repeat} = state;
+      
+      // Don't pre-load if repeat mode is 'one' (same track will repeat)
+      if (repeat === 'one') return;
+      
+      // Check if we're within the pre-load threshold (5 seconds before end)
+      const timeRemaining = mediaDuration - currentTime;
+      
+      if (timeRemaining > 0 && timeRemaining <= PRELOAD_THRESHOLD_SECONDS && mediaDuration > PRELOAD_THRESHOLD_SECONDS) {
+        const nextMedia = getNextMediaFromState(state);
+        if (nextMedia) {
+          preloadNextTrack(nextMedia);
+        }
+      }
+    },
+    // Clear pre-loaded track when a new track is cued
+    beforeCued: () => {
+      clearPreloadedTrack();
+    },
     play: ({state: {cuedMedia, pause}}) => {
       // prevent playback if user does not have permission to play music
       const hasPermission = userHasPlayPermission();
@@ -177,6 +300,9 @@ export const playerStoreOptions: Partial<PlayerStoreOptions> = {
   },
   onDestroy: () => {
     tracksSkippedDueToError = 0;
+    // Clean up gapless playback state
+    clearPreloadedTrack();
+    isPreloading = false;
   },
 };
 
